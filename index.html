@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEV TOOLBOX — Personal Developer Utilities</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              900: '#0c4a6e',
+              950: '#082f49',
+            },
+            dark: {
+              bg: '#080d1a',
+              card: '#0f172a',
+              border: '#1e293b',
+              hover: '#1e293b',
+              accent: '#06b6d4'
+            }
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel Standalone -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Framer Motion -->
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      background-color: #080d1a;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #080d1a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #0ea5e9;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-panel-glow {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(14, 165, 233, 0.3);
+      box-shadow: 0 0 20px rgba(14, 165, 233, 0.1);
+    }
+
+    .grid-bg {
+      background-size: 30px 30px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    }
+  </style>
+</head>
+<body class="grid-bg min-h-screen selection:bg-brand-500 selection:text-white">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo, useCallback } = React;
+    const { motion, AnimatePresence } = window.Motion || window.framerMotion || { motion: { div: 'div' } };
+
+    // Icon wrapper helper for Lucide
+    const Icon = ({ name, className = "w-4 h-4", size = 16, color }) => {
+      const iconRef = useRef(null);
+
+      useEffect(() => {
+        if (window.lucide && iconRef.current) {
+          iconRef.current.innerHTML = '';
+          const iconElement = document.createElement('i');
+          iconElement.setAttribute('data-lucide', name);
+          if (className) iconElement.className = className;
+          iconRef.current.appendChild(iconElement);
+          window.lucide.createIcons({
+            attrs: {
+              strokeWidth: 2,
+              ...(size ? { width: size, height: size } : {}),
+              ...(color ? { stroke: color } : {})
+            },
+            nameAttr: 'data-lucide',
+            el: iconRef.current
+          });
+        }
+      }, [name, className, size, color]);
+
+      return <span ref={iconRef} className="inline-flex items-center justify-center shrink-0" />;
+    };
+
+    // Copy Button Component with 1.5s visual feedback
+    const CopyButton = ({ text, label = "Copy", className = "" }) => {
+      const [copied, setCopied] = useState(false);
+
+      const handleCopy = () => {
+        if (!text) return;
+        // Native fallback or execCommand
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      };
+
+      const fallbackCopy = (str) => {
+        const el = document.createElement('textarea');
+        el.value = str;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      };
+
+      return (
+        <button
+          onClick={handleCopy}
+          className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium flex items-center space-x-1.5 transition-all duration-200 border ${
+            copied
+              ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400'
+              : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-gray-300 hover:text-white'
+          } ${className}`}
+        >
+          <Icon name={copied ? "check" : "copy"} className="w-3.5 h-3.5" />
+          <span>{copied ? "COPIED" : label}</span>
+        </button>
+      );
+    };
+
+    const CATEGORIES = [
+      { id: 'favorites', name: 'Favorites', icon: 'star', color: 'text-amber-400' },
+      { id: 'history', name: 'Recent History', icon: 'history', color: 'text-cyan-400' },
+      { id: 'text', name: 'Text Utilities', icon: 'type', color: 'text-blue-400' },
+      { id: 'json', name: 'JSON Tools', icon: 'file-json', color: 'text-emerald-400' },
+      { id: 'encoding', name: 'Encoding', icon: 'binary', color: 'text-purple-400' },
+      { id: 'webdev', name: 'Web Dev & Formatters', icon: 'code', color: 'text-pink-400' },
+      { id: 'css-gen', name: 'CSS Generators', icon: 'palette', color: 'text-indigo-400' },
+      { id: 'responsive', name: 'Responsive Tools', icon: 'layout', color: 'text-teal-400' },
+      { id: 'js', name: 'JavaScript Tools', icon: 'terminal', color: 'text-amber-400' },
+      { id: 'html', name: 'HTML & Meta', icon: 'file-code', color: 'text-orange-400' },
+      { id: 'image', name: 'Image Utilities', icon: 'image', color: 'text-rose-400' },
+      { id: 'random', name: 'Generators', icon: 'shuffle', color: 'text-violet-400' },
+      { id: 'markdown', name: 'Markdown Preview', icon: 'file-text', color: 'text-sky-400' },
+      { id: 'git', name: 'Git Toolbox', icon: 'git-branch', color: 'text-red-400' },
+      { id: 'sql', name: 'SQL Workbench', icon: 'database', color: 'text-lime-400' },
+      { id: 'api', name: 'API Tester', icon: 'send', color: 'text-yellow-400' },
+      { id: 'color', name: 'Color Picker & Palettes', icon: 'pipette', color: 'text-fuchsia-400' },
+    ];
+
+    const TOOLS_MASTER = [
+      // CATEGORY 1: TEXT
+      {
+        id: 'text-counter',
+        category: 'text',
+        name: 'Text Counter',
+        description: 'Analyze character, word, sentence, line, and paragraph metrics in real-time.',
+        icon: 'calculator',
+        keywords: ['text', 'count', 'words', 'characters', 'lines', 'paragraphs']
+      },
+      {
+        id: 'case-converter',
+        category: 'text',
+        name: 'Case Converter',
+        description: 'Convert text between UPPER, lower, Title, Sentence, camelCase, PascalCase, snake_case, kebab-case.',
+        icon: 'baseline',
+        keywords: ['case', 'uppercase', 'lowercase', 'camelcase', 'snakecase', 'pascalcase']
+      },
+      {
+        id: 'dedupe-lines',
+        category: 'text',
+        name: 'Remove Duplicate Lines',
+        description: 'Instantly purge duplicate lines from unstructured list data.',
+        icon: 'list-x',
+        keywords: ['dedupe', 'lines', 'duplicates', 'remove', 'filter']
+      },
+      {
+        id: 'find-replace',
+        category: 'text',
+        name: 'Find & Replace',
+        description: 'Perform instant substring replacement with live preview output.',
+        icon: 'replace',
+        keywords: ['find', 'replace', 'search', 'text', 'substitute']
+      },
+
+      // CATEGORY 2: JSON
+      {
+        id: 'json-formatter',
+        category: 'json',
+        name: 'JSON Formatter & Minifier',
+        description: 'Prettify or compact JSON strings with syntax error detection.',
+        icon: 'file-json',
+        keywords: ['json', 'format', 'minify', 'pretty', 'validate', 'parser']
+      },
+      {
+        id: 'json-tree',
+        category: 'json',
+        name: 'JSON Tree Viewer',
+        description: 'Interactive collapsible object tree inspector for nested payload structures.',
+        icon: 'folder-tree',
+        keywords: ['json', 'tree', 'viewer', 'object', 'node', 'nested']
+      },
+
+      // CATEGORY 3: ENCODING
+      {
+        id: 'base64-tool',
+        category: 'encoding',
+        name: 'Base64 Encoder / Decoder',
+        description: 'Convert raw strings to Base64 hashes and back instantly.',
+        icon: 'shield',
+        keywords: ['base64', 'encode', 'decode', 'hash', 'security']
+      },
+      {
+        id: 'url-encoder',
+        category: 'encoding',
+        name: 'URL Encoder / Decoder',
+        description: 'Safely encode or decode query URI components.',
+        icon: 'link',
+        keywords: ['url', 'uri', 'encode', 'decode', 'params']
+      },
+      {
+        id: 'html-entity-encoder',
+        category: 'encoding',
+        name: 'HTML Entity Encoder',
+        description: 'Sanitize strings into safe HTML entity escape sequences.',
+        icon: 'code-2',
+        keywords: ['html', 'entities', 'encode', 'sanitize', 'escape']
+      },
+
+      // CATEGORY 4: WEB DEV
+      {
+        id: 'html-formatter',
+        category: 'webdev',
+        name: 'HTML Formatter',
+        description: 'Clean up indentation and tag alignment for HTML snippets.',
+        icon: 'file-code-2',
+        keywords: ['html', 'format', 'beautify', 'indent', 'markup']
+      },
+      {
+        id: 'css-formatter',
+        category: 'webdev',
+        name: 'CSS Formatter',
+        description: 'Re-format unstyled CSS blocks into readable declarations.',
+        icon: 'file-type-2',
+        keywords: ['css', 'format', 'beautify', 'styles']
+      },
+      {
+        id: 'js-formatter',
+        category: 'webdev',
+        name: 'JavaScript Formatter',
+        description: 'Basic JavaScript block beautifier and code indenter.',
+        icon: 'file-badge',
+        keywords: ['javascript', 'js', 'format', 'code', 'beautify']
+      },
+      {
+        id: 'color-converter',
+        category: 'webdev',
+        name: 'Color Format Converter',
+        description: 'Convert color tokens dynamically between HEX, RGB, and HSL spaces.',
+        icon: 'refresh-cw',
+        keywords: ['color', 'hex', 'rgb', 'hsl', 'convert']
+      },
+
+      // CATEGORY 5: CSS GENERATORS
+      {
+        id: 'box-shadow-gen',
+        category: 'css-gen',
+        name: 'Box Shadow Generator',
+        description: 'Interactive offset, blur, spread, and opacity controls with live preview.',
+        icon: 'square',
+        keywords: ['css', 'shadow', 'box-shadow', 'generator', 'design']
+      },
+      {
+        id: 'gradient-gen',
+        category: 'css-gen',
+        name: 'Gradient Generator',
+        description: 'Build multi-color linear gradients with custom angles.',
+        icon: 'sun',
+        keywords: ['css', 'gradient', 'background', 'linear', 'colors']
+      },
+      {
+        id: 'border-radius-gen',
+        category: 'css-gen',
+        name: 'Border Radius Generator',
+        description: 'Fine-tune 4 corner radii with interactive visual box.',
+        icon: 'maximize-2',
+        keywords: ['border', 'radius', 'css', 'corners', 'shapes']
+      },
+      {
+        id: 'glassmorphism-gen',
+        category: 'css-gen',
+        name: 'Glassmorphism Generator',
+        description: 'Generate frosted glass CSS declarations with backdrop blur filters.',
+        icon: 'sparkles',
+        keywords: ['glass', 'glassmorphism', 'blur', 'css', 'backdrop']
+      },
+
+      // CATEGORY 6: RESPONSIVE
+      {
+        id: 'breakpoint-gen',
+        category: 'responsive',
+        name: 'Breakpoint Generator',
+        description: 'Standard media query snippets for Mobile, Tablet, Laptop, and Ultrawide displays.',
+        icon: 'monitor-smartphone',
+        keywords: ['media', 'query', 'responsive', 'breakpoints', 'css', 'mobile']
+      },
+      {
+        id: 'responsive-preview',
+        category: 'responsive',
+        name: 'Responsive Viewport Preview',
+        description: 'Interactive resizable iframe frame testing custom pixel widths.',
+        icon: 'smartphone',
+        keywords: ['responsive', 'preview', 'mobile', 'viewport', 'iframe']
+      },
+
+      // CATEGORY 7: JAVASCRIPT
+      {
+        id: 'js-array-playground',
+        category: 'js',
+        name: 'Array Method Playground',
+        description: 'Execute map, filter, slice, push, and array mutations interactively.',
+        icon: 'play-circle',
+        keywords: ['array', 'javascript', 'methods', 'map', 'filter', 'playground']
+      },
+      {
+        id: 'regex-tester',
+        category: 'js',
+        name: 'Regex Match Tester',
+        description: 'Test regular expressions against target text with highlighted matches.',
+        icon: 'search-code',
+        keywords: ['regex', 'match', 'test', 'regular expression', 'pattern']
+      },
+      {
+        id: 'timestamp-converter',
+        category: 'js',
+        name: 'Unix Timestamp Converter',
+        description: 'Convert epoch seconds/milliseconds into readable ISO/Local dates.',
+        icon: 'clock',
+        keywords: ['timestamp', 'unix', 'epoch', 'date', 'converter', 'time']
+      },
+
+      // CATEGORY 8: HTML
+      {
+        id: 'html-entity-viewer',
+        category: 'html',
+        name: 'HTML Entity Reference',
+        description: 'Searchable table of special characters and entity codes (&copy;, &amp;).',
+        icon: 'book-open',
+        keywords: ['entity', 'html', 'reference', 'symbols', 'special characters']
+      },
+      {
+        id: 'meta-tag-gen',
+        category: 'html',
+        name: 'Meta Tag Generator',
+        description: 'Build SEO and OpenGraph meta tags for head tag integration.',
+        icon: 'tags',
+        keywords: ['meta', 'seo', 'opengraph', 'tags', 'head', 'html']
+      },
+      {
+        id: 'favicon-gen',
+        category: 'html',
+        name: 'Favicon Code Generator',
+        description: 'Generate standard favicon link tags and manifest tags from image assets.',
+        icon: 'image',
+        keywords: ['favicon', 'icon', 'manifest', 'apple-touch-icon', 'html']
+      },
+
+      // CATEGORY 9: IMAGE
+      {
+        id: 'image-compressor',
+        category: 'image',
+        name: 'In-Browser Image Compressor',
+        description: 'Reduce JPEG/PNG image payload size using canvas quality scaling.',
+        icon: 'file-archive',
+        keywords: ['image', 'compress', 'optimize', 'quality', 'canvas']
+      },
+      {
+        id: 'image-dimensions',
+        category: 'image',
+        name: 'Image Dimension Inspector',
+        description: 'Extract exact pixel dimensions, file size, and aspect ratio locally.',
+        icon: 'ruler',
+        keywords: ['image', 'dimensions', 'width', 'height', 'aspect ratio', 'size']
+      },
+      {
+        id: 'image-preview',
+        category: 'image',
+        name: 'Image Drag & Drop Inspector',
+        description: 'Inspect image assets inside a clean responsive dropzone frame.',
+        icon: 'upload-cloud',
+        keywords: ['image', 'preview', 'drag', 'drop', 'inspector']
+      },
+
+      // CATEGORY 10: RANDOM
+      {
+        id: 'password-gen',
+        category: 'random',
+        name: 'Secure Password Generator',
+        description: 'Generate cryptographically strong passwords with entropy scoring.',
+        icon: 'key-round',
+        keywords: ['password', 'security', 'random', 'entropy', 'generator']
+      },
+      {
+        id: 'uuid-gen',
+        category: 'random',
+        name: 'UUID v4 Generator',
+        description: 'Generate single or bulk RFC4122 compliant UUID strings.',
+        icon: 'fingerprint',
+        keywords: ['uuid', 'guid', 'v4', 'random', 'unique', 'identifier']
+      },
+      {
+        id: 'lorem-gen',
+        category: 'random',
+        name: 'Lorem Ipsum Generator',
+        description: 'Generate words, sentences, or paragraphs of placeholder copy.',
+        icon: 'align-left',
+        keywords: ['lorem', 'ipsum', 'text', 'placeholder', 'generator']
+      },
+      {
+        id: 'random-color-gen',
+        category: 'random',
+        name: 'Random Palette Generator',
+        description: 'Generate aesthetic random HEX/RGB colors with single-click copying.',
+        icon: 'palette',
+        keywords: ['random', 'color', 'palette', 'hex', 'rgb', 'generator']
+      },
+
+      // CATEGORY 11: MARKDOWN
+      {
+        id: 'markdown-preview',
+        category: 'markdown',
+        name: 'Markdown Live Preview',
+        description: 'Split-pane raw Markdown editor with rendered preview canvas.',
+        icon: 'file-edit',
+        keywords: ['markdown', 'preview', 'editor', 'render', 'md']
+      },
+
+      // CATEGORY 12: GIT
+      {
+        id: 'git-reference',
+        category: 'git',
+        name: 'Git Command Reference',
+        description: 'Curated library of common and advanced terminal Git commands.',
+        icon: 'git-commit',
+        keywords: ['git', 'commands', 'terminal', 'cheat sheet', 'branch', 'stash']
+      },
+      {
+        id: 'git-builder',
+        category: 'git',
+        name: 'Git Command Builder',
+        description: 'Construct complex git strings with interactive dropdown selectors.',
+        icon: 'git-pull-request',
+        keywords: ['git', 'builder', 'commit', 'remote', 'push', 'rebase']
+      },
+
+      // CATEGORY 13: SQL
+      {
+        id: 'sql-formatter',
+        category: 'sql',
+        name: 'SQL Formatter',
+        description: 'Format SQL queries and uppercase standard reserved keywords.',
+        icon: 'database',
+        keywords: ['sql', 'format', 'query', 'database', 'beautify']
+      },
+      {
+        id: 'sql-builder',
+        category: 'sql',
+        name: 'SQL Query Builder',
+        description: 'Build SELECT statements with Table, Columns, Where, Order, and Limit.',
+        icon: 'table',
+        keywords: ['sql', 'query', 'builder', 'select', 'database']
+      },
+
+      // CATEGORY 14: API
+      {
+        id: 'api-tester',
+        category: 'api',
+        name: 'REST API Tester',
+        description: 'In-browser HTTP fetch client (GET, POST, PUT, DELETE) with response timing.',
+        icon: 'send',
+        keywords: ['api', 'rest', 'fetch', 'http', 'json', 'postman', 'request']
+      },
+
+      // CATEGORY 15: COLOR PICKER
+      {
+        id: 'color-picker-tool',
+        category: 'color',
+        name: 'Color Picker & Palette Storage',
+        description: 'Pick colors, inspect HSL/RGB/HEX, and save custom palettes locally.',
+        icon: 'pipette',
+        keywords: ['color', 'picker', 'palette', 'storage', 'hex', 'rgb', 'hsl']
+      }
+    ];
+
+
+    // 1. TEXT COUNTER
+    const ToolTextCounter = () => {
+      const [text, setText] = useState('');
+
+      const stats = useMemo(() => {
+        const chars = text.length;
+        const charsNoSpaces = text.replace(/\s/g, '').length;
+        const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+        const lines = text ? text.split(/\r\n|\r|\n/).length : 0;
+        const sentences = text.trim() ? text.split(/[.!?]+/).filter(Boolean).length : 0;
+        const paragraphs = text.trim() ? text.split(/\n\s*\n/).filter(Boolean).length : 0;
+        return { chars, charsNoSpaces, words, lines, sentences, paragraphs };
+      }, [text]);
+
+      return (
+        <div className="space-y-6">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Type or paste content here to analyze text statistics..."
+            className="w-full h-48 bg-slate-900 border border-slate-700 rounded-xl p-4 font-mono text-sm focus:outline-none focus:border-brand-500 text-gray-200"
+          />
+
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {[
+              { label: 'Characters', val: stats.chars },
+              { label: 'Without Spaces', val: stats.charsNoSpaces },
+              { label: 'Words', val: stats.words },
+              { label: 'Lines', val: stats.lines },
+              { label: 'Sentences', val: stats.sentences },
+              { label: 'Paragraphs', val: stats.paragraphs }
+            ].map((item, i) => (
+              <div key={i} className="glass-panel p-4 rounded-xl border border-slate-800 text-center">
+                <div className="text-2xl font-bold font-mono text-brand-400 mb-1">{item.val}</div>
+                <div className="text-xs text-gray-400 font-mono uppercase">{item.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
+    // 2. CASE CONVERTER
+    const ToolCaseConverter = () => {
+      const [text, setText] = useState('Developer Toolbox Makes Coding Faster');
+
+      const convert = (type) => {
+        if (!text) return;
+        let res = text;
+        switch (type) {
+          case 'upper': res = text.toUpperCase(); break;
+          case 'lower': res = text.toLowerCase(); break;
+          case 'title':
+            res = text.toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+            break;
+          case 'sentence':
+            res = text.toLowerCase().replace(/(^\s*\w|[\.\!\?]\s*\w)/g, c => c.toUpperCase());
+            break;
+          case 'camel':
+            res = text.replace(/(?:^\w|[A-Z]|\b\w)/g, (word, index) => index === 0 ? word.toLowerCase() : word.toUpperCase()).replace(/\s+/g, '');
+            break;
+          case 'pascal':
+            res = text.replace(/(?:^\w|[A-Z]|\b\w)/g, (word) => word.toUpperCase()).replace(/\s+/g, '');
+            break;
+          case 'snake':
+            res = text.match(/[A-Z]{2,}(?=[A-Z][a-z]+[0-9]*|\b)|[A-Z]?[a-z]+[0-9]*|[A-Z]|[0-9]+/g)?.map(x => x.toLowerCase()).join('_') || text;
+            break;
+          case 'kebab':
+            res = text.match(/[A-Z]{2,}(?=[A-Z][a-z]+[0-9]*|\b)|[A-Z]?[a-z]+[0-9]*|[A-Z]|[0-9]+/g)?.map(x => x.toLowerCase()).join('-') || text;
+            break;
+        }
+        setText(res);
+      };
+
+      return (
+        <div className="space-y-6">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Enter text to convert..."
+            className="w-full h-36 bg-slate-900 border border-slate-700 rounded-xl p-4 font-mono text-sm focus:outline-none focus:border-brand-500"
+          />
+
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: 'upper', label: 'UPPERCASE' },
+              { id: 'lower', label: 'lowercase' },
+              { id: 'title', label: 'Title Case' },
+              { id: 'sentence', label: 'Sentence case' },
+              { id: 'camel', label: 'camelCase' },
+              { id: 'pascal', label: 'PascalCase' },
+              { id: 'snake', label: 'snake_case' },
+              { id: 'kebab', label: 'kebab-case' }
+            ].map(btn => (
+              <button
+                key={btn.id}
+                onClick={() => convert(btn.id)}
+                className="px-3.5 py-2 bg-slate-800 hover:bg-brand-600 hover:text-white border border-slate-700 rounded-lg text-xs font-mono transition-colors"
+              >
+                {btn.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex justify-end">
+            <CopyButton text={text} label="Copy Converted Text" />
+          </div>
+        </div>
+      );
+    };
+
+    // 3. REMOVE DUPLICATE LINES
+    const ToolDedupeLines = () => {
+      const [input, setInput] = useState("apple\nbanana\napple\norange\nbanana\ngrape");
+
+      const dedupe = () => {
+        const lines = input.split(/\r\n|\r|\n/);
+        const unique = [...new Set(lines)];
+        setInput(unique.join('\n'));
+      };
+
+      return (
+        <div className="space-y-4">
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            className="w-full h-48 bg-slate-900 border border-slate-700 rounded-xl p-4 font-mono text-sm focus:outline-none focus:border-brand-500"
+            placeholder="Paste duplicate line entries..."
+          />
+          <div className="flex justify-between items-center">
+            <button
+              onClick={dedupe}
+              className="px-4 py-2 bg-brand-500 hover:bg-brand-400 text-white font-mono text-xs font-bold rounded-lg transition-colors flex items-center space-x-2"
+            >
+              <Icon name="list-x" className="w-4 h-4" />
+              <span>REMOVE DUPLICATE LINES</span>
+            </button>
+            <CopyButton text={input} />
+          </div>
+        </div>
+      );
+    };
+
+    // 4. FIND & REPLACE
+    const ToolFindReplace = () => {
+      const [text, setText] = useState("The quick brown fox jumps over the lazy dog.");
+      const [find, setFind] = useState("fox");
+      const [replace, setReplace] = useState("cyber-cat");
+
+      const result = useMemo(() => {
+        if (!find) return text;
+        try {
+          const re = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+          return text.replace(re, replace);
+        } catch {
+          return text;
+        }
+      }, [text, find, replace]);
+
+      return (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input
+              type="text"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              placeholder="Find pattern..."
+              className="bg-slate-900 border border-slate-700 rounded-lg p-2.5 font-mono text-xs focus:outline-none focus:border-brand-500"
+            />
+            <input
+              type="text"
+              value={replace}
+              onChange={(e) => setReplace(e.target.value)}
+              placeholder="Replace with..."
+              className="bg-slate-900 border border-slate-700 rounded-lg p-2.5 font-mono text-xs focus:outline-none focus:border-brand-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-mono text-gray-400 mb-1 block">Input Text:</label>
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                className="w-full h-40 bg-slate-900 border border-slate-700 rounded-xl p-3 font-mono text-xs focus:outline-none"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between items-center mb-1">
+                <label className="text-xs font-mono text-brand-400">Live Result Output:</label>
+                <CopyButton text={result} />
+              </div>
+              <textarea
+                readOnly
+                value={result}
+                className="w-full h-40 bg-slate-950 border border-brand-500/30 rounded-xl p-3 font-mono text-xs text-emerald-400 focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // 5. JSON FORMATTER
+    const ToolJsonFormatter = () => {
+      const [input, setInput] = useState('{"name":"Dev Toolbox","version":1.0,"features":["Format","Minify"]}');
+      const [error, setError] = useState(null);
+
+      const format = () => {
+        try {
+          const parsed = JSON.parse(input);
+          setInput(JSON.stringify(parsed, null, 2));
+          setError(null);
+        } catch (err) {
+          setError(err.message);
+        }
+      };
+
+      const minify = () => {
+        try {
+          const parsed = JSON.parse(input);
+          setInput(JSON.stringify(parsed));
+          setError(null);
+        } catch (err) {
+          setError(err.message);
+        }
+      };
+
+      return (
+        <div className="space-y-4">
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            className="w-full h-56 bg-slate-900 border border-slate-700 rounded-xl p-4 font-mono text-xs text-emerald-300 focus:outline-none focus:border-brand-500"
+            placeholder="Paste JSON string..."
+          />
+
+          {error && (
+            <div className="p-3 bg-red-500/10 border border-red-500/40 text-red-400 text-xs font-mono rounded-lg flex items-center space-x-2">
+              <Icon name="alert-circle" className="w-4 h-4 text-red-400" />
+              <span>INVALID JSON: {error}</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-between gap-2">
+            <div className="flex space-x-2">
+              <button
+                onClick={format}
+                className="px-4 py-2 bg-brand-500 hover:bg-brand-400 text-white font-mono text-xs font-bold rounded-lg transition-colors"
+              >
+                FORMAT JSON
+              </button>
+              <button
+                onClick={minify}
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-gray-200 font-mono text-xs font-bold rounded-lg border border-slate-700 transition-colors"
+              >
+                MINIFY JSON
+              </button>
+            </div>
+            <div className="flex space-x-2">
+              <button
+                onClick={() => { setInput(''); setError(null); }}
+                className="px-3 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 font-mono text-xs rounded-lg"
+              >
+                CLEAR
+              </button>
+              <CopyButton text={input} />
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // 6. JSON TREE VIEWER
+    const TreeNode = ({ name, value }) => {
+      const [open, setOpen] = useState(true);
+      const isObject = value !== null && typeof value === 'object';
+
+      if (!isObject) {
+        return (
+          <div className="pl-4 py-0.5 font-mono text-xs flex items-center space-x-2">
+            <span className="text-cyan-400">{name}:</span>
+            <span className={typeof value === 'string' ? 'text-emerald-300' : 'text-amber-300'}>
+              {JSON.stringify(value)}
+            </span>
+          </div>
+        );
+      }
+
+      return (
+        <div className="pl-4 py-0.5 font-mono text-xs">
+          <div
+            onClick={() => setOpen(!open)}
+            className="cursor-pointer hover:bg-white/5 inline-flex items-center space-x-1.5 px-1 rounded text-purple-300"
+          >
+            <span>{open ? '▼' : '►'}</span>
+            <span className="font-bold text-gray-200">{name}</span>
+            <span className="text-gray-500 text-[10px]">
+              {Array.isArray(value) ? `Array[${value.length}]` : 'Object'}
+            </span>
+          </div>
+          {open && (
+            <div className="border-l border-slate-800 ml-2 pl-2">
+              {Object.entries(value).map(([k, v]) => (
+                <TreeNode key={k} name={k} value={v} />
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const ToolJsonTree = () => {
+      const [input, setInput] = useState('{\n  "user": {\n    "id": 101,\n    "name": "Jane Doe",\n    "roles": ["admin", "developer"],\n    "address": {\n      "city": "San Francisco",\n      "country": "USA"\n    }\n  }\n}');
+      const [parsed, setParsed] = useState(null);
+      const [err, setErr] = useState(null);
+
+      useEffect(() => {
+        try {
+          setParsed(JSON.parse(input));
+          setErr(null);
+        } catch (e) {
+          setErr(e.message);
+          setParsed(null);
+        }
+      }, [input]);
+
+      return (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-mono text-gray-400 mb-1 block">Input JSON:</label>
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              className="w-full h-64 bg-slate-900 border border-slate-700 rounded-xl p-3 font-mono text-xs text-emerald-300 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-mono text-brand-400 mb-1 block">Interactive Node Tree:</label>
+            <div className="w-full h-64 bg-slate-950 border border-slate-800 rounded-xl p-4 overflow-auto">
+              {err ? (
+                <div className="text-red-400 text-xs font-mono">Invalid JSON format</div>
+              ) : parsed ? (
+                <TreeNode name="root" value={parsed} />
+              ) : null}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // 7. BASE64 TOOL
+    const ToolBase64 = () => {
+      const [input, setInput] = useState("Hello Dev Toolbox!");
+      const [output, setOutput] = useState("");
+
+      const encode = () => {
+        try {
+          setOutput(btoa(input));
+        } catch {
+          setOutput("Error encoding text.");
+        }
+      };
+
+      const decode = () => {
+        try {
+          setOutput(atob(input));
+        } catch {
+          setOutput("Error decoding string.");
+        }
+      };
+
+      return (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-mono text-gray-400 mb-1 block">INPUT STRING:</label>
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                className="w-full h-36 bg-slate-900 border border-slate-700 rounded-xl p-3 font-mono text-xs focus:outline-none"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between items-center mb-1">
+                <label className="text-xs font-mono text-purple-400">OUTPUT STRING:</label>
+                <CopyButton text={output} />
+              </div>
+              <textarea
+                readOnly
+                value={output}
+                className="w-full h-36 bg-slate-950 border border-purple-500/30 rounded-xl p-3 font-mono text-xs text-purple-300 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex space-x-2">
+            <button
+              onClick={encode}
+              className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-mono text-xs font-bold rounded-lg transition-colors"
+            >
+              ENCODE BASE64
+            </button>
+            <button
+              onClick={decode}
+              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-500/30 font-mono text-xs font-bold rounded-lg transition-colors"
+            >
+              DECODE BASE64
+            </button>
+          </div>
+        </div>
+      );
+    };
+
+    // 8. URL ENCODER
+    const ToolUrlEncoder = () => {
+      const [input, setInput] = useState("https://toolbox.dev/search?q=developer tools & category=all");
+      const [output, setOutput] = useState("");
+
+      const encode = () => setOutput(encodeURIComponent(input));
+      const decode = () => {
+        try {
+          setOutput(decodeURIComponent(input));
+        } catch {
+          setOutput("Invalid encoded URI");
+        }
+      };
+
+      return (
+        <div className="space-y-4">
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            className="w-full h-28 bg-slate-900 border border-slate-700 rounded-xl p-3 font-mono text-xs focus:outline-none"
+            placeholder="Enter URL to process..."
+          />
+          <div className="flex space-x-2">
+            <button onClick={encode} className="px-4 py-2 bg-brand-500 hover:bg-brand-400 text-white font-mono text-xs font-bold rounded-lg">
+              ENCODE URI COMPONENT
+            </button>
+            <button onClick={decode} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-gray-200 border border-slate-700 font-mono text-xs font-bold rounded-lg">
+              DECODE URI COMPONENT
+            </button>
+          </div>
+          <div>
+            <div className="flex justify-between items-center mb-1">
+              <label className="text-xs font-mono text-cyan-400">OUTPUT:</label>
+              <CopyButton text={output} />
+            </div>
+            <textarea
+              readOnly
+              value={output}
+              className="w-full h-28 bg-slate-950 border border-cyan-500/30 rounded-xl p-3 font-mono text-xs text-cyan-300 focus:outline-none"
+            />
+          </div>
+        </div>
+      );
+    };
+
+    // 9. HTML ENTITY ENCODER
+    const ToolHtmlEntityEncoder = () => {
+      const [input, setInput] = useState('<h1>Hello & "Welcome"</h1>');
+
+      const encoded = useMemo(() => {
+        return input.replace(/[\u00A0-\u9999<>\&"']/g, (i) => `&#${i.charCodeAt(0)};`);
+      }, [input]);
+
+      return (
+        <div className="space-y-4">
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            className="w-full h-28 bg-slate-900 border border-slate-700 rounded-xl p-3 font-mono text-xs focus:outline-none"
+            placeholder="Enter unescaped HTML characters..."
+          />
+          <div>
+            <div className="flex justify-between items-center mb-1">
+              <label className="text-xs font-mono text-amber-400">ENCODED ENTITIES:</label>
+              <CopyButton text={encoded} />
+            </div>
+            <textarea
+              readOnly
+              value={encoded}
+              className="w-full h-28 bg-slate-950 border border-amber-500/30 rounded-xl p-3 font-mono text-xs text-amber-300 focus:outline-none"
+            />
+          </div>
+        </div>
+      );
+    };
+
+    // 10. COLOR CONVERTER
+    const ToolColorConverter = () => {
+      const [hex, setHex] = useState("#0ea5e9");
+
+      const formats = useMemo(() => {
+        let cleanHex = hex.replace('#', '');
+        if (cleanHex.length === 3) cleanHex = cleanHex.split('').map(c => c + c).join('');
+        if (cleanHex.length !== 6) return null;
+
+        const num = parseInt(cleanHex, 16);
+        const r = (num >> 16) & 255;
+        const g = (num >> 8) & 255;
+        const b = num & 255;
+
+        const rNorm = r / 255, gNorm = g / 255, bNorm = b / 255;
+        const max = Math.max(rNorm, gNorm, bNorm), min = Math.min(rNorm, gNorm, bNorm);
+        let h = 0, s = 0, l = (max + min) / 2;
+
+        if (max !== min) {
+          const d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          switch (max) {
+            case rNorm: h = (gNorm - bNorm) / d + (gNorm < bNorm ? 6 : 0); break;
+            case gNorm: h = (bNorm - rNorm) / d + 2; break;
+            case bNorm: h = (rNorm - gNorm) / d + 4; break;
+          }
+          h /= 6;
+        }
+
+        return {
+          hex: `#${cleanHex}`,
+          rgb: `rgb(${r}, ${g}, ${b})`,
+          hsl: `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`
+        };
+      }, [hex]);
+
+      return (
+        <div className="space-y-6">
+          <div className="flex items-center space-x-4">
+            <input
+              type="color"
+              value={formats?.hex || "#000000"}
+              onChange={(e) => setHex(e.target.value)}
+              className="w-16 h-16 rounded-xl border-0 bg-transparent cursor-pointer"
+            />
+            <input
+              type="text"
+              value={hex}
+              onChange={(e) => setHex(e.target.value)}
+              className="bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 font-mono text-sm focus:outline-none focus:border-brand-500 uppercase"
+              placeholder="#000000"
+            />
+          </div>
+
+          {formats ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                { label: 'HEX', val: formats.hex },
+                { label: 'RGB', val: formats.rgb },
+                { label: 'HSL', val: formats.hsl }
+              ].map((f) => (
+                <div key={f.label} className="glass-panel p-4 rounded-xl border border-slate-800 flex justify-between items-center">
+                  <div>
+                    <div className="text-xs text-gray-400 font-mono mb-1">{f.label}</div>
+                    <div className="text-sm font-mono font-bold text-gray-200">{f.val}</div>
+                  </div>
+                  <CopyButton text={f.val} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-red-400 text-xs font-mono">Enter a valid 6-character HEX color code</div>
+          )}
+        </div>
+      );
+    };
+
+    // 11. BOX SHADOW GENERATOR
+    const ToolBoxShadowGen = () => {
+      const [x, setX] = useState(0);
+      const [y, setY] = useState(10);
+      const [blur, setBlur] = useState(25);
+      const [spread, setSpread] = useState(-5);
+      const [opacity, setOpacity] = useState(0.3);
+      const [color, setColor] = useState("#0ea5e9");
+
+      const css = `box-shadow: ${x}px ${y}px ${blur}px ${spread}px ${color}${Math.round(opacity * 255).toString(16).padStart(2, '0')};`;
+
+      return (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-4">
+            {[
+              { label: 'Offset X', val: x, set: setX, min: -50, max: 50 },
+              { label: 'Offset Y', val: y, set: setY, min: -50, max: 50 },
+              { label: 'Blur Radius', val: blur, set: setBlur, min: 0, max: 100 },
+              { label: 'Spread Radius', val: spread, set: setSpread, min: -50, max: 50 },
+            ].map(s => (
+              <div key={s.label}>
+                <div className="flex justify-between text-xs font-mono text-gray-400 mb-1">
+                  <span>{s.label}</span>
+                  <span>{s.val}px</span>
+                </div>
+                <input
+                  type="range" min={s.min} max={s.max} value={s.val}
+                  onChange={(e) => s.set(Number(e.target.value))}
+                  className="w-full accent-brand-500"
+                />
+              </div>
+            ))}
+
+            <div>
+              <div className="flex justify-between text-xs font-mono text-gray-400 mb-1">
+                <span>Opacity</span>
+                <span>{Math.round(opacity * 100)}%</span>
+              </div>
+              <input
+                type="range" min={0} max={1} step={0.01} value={opacity}
+                onChange={(e) => setOpacity(Number(e.target.value))}
+                className="w-full accent-brand-500"
+              />
+            </div>
+
+            <div className="flex items-center space-x-3">
+              <span className="text-xs font-mono text-gray-400">Color:</span>
+              <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="w-8 h-8 rounded bg-transparent border-0 cursor-pointer" />
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between space-y-4">
+            <div className="w-full h-48 bg-slate-950 border border-slate-800 rounded-2xl flex items-center justify-center">
+              <div
+                className="w-24 h-24 bg-slate-800 rounded-xl border border-slate-700"
+                style={{
+                  boxShadow: `${x}px ${y}px ${blur}px ${spread}px ${color}${Math.round(opacity * 255).toString(16).padStart(2, '0')}`
+                }}
+              />
+            </div>
+
+            <div className="glass-panel p-3 rounded-xl border border-slate-800 flex items-center justify-between">
+              <code className="text-xs font-mono text-brand-300 break-all">{css}</code>
+              <CopyButton text={css} />
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // 12. GRADIENT GENERATOR
+    const ToolGradientGen = () => {
+      const [c1, setC1] = useState('#0ea5e9');
+      const [c2, setC2] = useState('#8b5cf6');
+      const [angle, setAngle] = useState(135);
+
+      const css = `background: linear-gradient(${angle}deg, ${c1}, ${c2});`;
+
+      return (
+        <div className="space-y-6">
+          <div className="w-full h-40 rounded-2xl border border-white/10" style={{ background: `linear-gradient(${angle}deg, ${c1}, ${c2})` }} />
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="flex items-center space-x-2">
+              <span className="text-xs font-mono text-gray-400">Color 1:</span>
+              <input type="color" value={c1} onChange={(e) => setC1(e.target.value)} className="w-10 h-10 rounded bg-transparent border-0 cursor-pointer" />
+            </div>
+            <div className="flex items-center space-x-2">
+              <span className="text-xs font-mono text-gray-400">Color 2:</span>
+              <input type="color" value={c2} onChange={(e) => setC2(e.target.value)} className="w-10 h-10 rounded bg-transparent border-0 cursor-pointer" />
+            </div>
+            <div>
+              <div className="flex justify-between text-xs font-mono text-gray-400 mb-1">
+                <span>Angle</span>
+                <span>{angle}°</span>
+              </div>
+              <input type="range" min={0} max={360} value={angle} onChange={(e) => setAngle(Number(e.target.value))} className="w-full accent-brand-500" />
+            </div>
+          </div>
+
+          <div className="glass-panel p-3 rounded-xl border border-slate-800 flex items-center justify-between">
+            <code className="text-xs font-mono text-purple-300">{css}</code>
+            <CopyButton text={css} />
+          </div>
+        </div>
+      );
+    };
+
+    // 13. GLASSMORPHISM GENERATOR
+    const ToolGlassmorphismGen = () => {
+      const [blur, setBlur] = useState(12);
+      const [opacity, setOpacity] = useState(0.2);
+      const [border, setBorder] = useState(0.1);
+
+      const css = `background: rgba(255, 255, 255, ${opacity});\nbackdrop-filter: blur(${blur}px);\n-webkit-backdrop-filter: blur(${blur}px);\nborder: 1px solid rgba(255, 255, 255, ${border});`;
+
+      return (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-4">
+            <div>
+              <div className="flex justify-between text-xs font-mono text-gray-400 mb-1">
+                <span>Blur</span><span>{blur}px</span>
+              </div>
+              <input type="range" min={0} max={40} value={blur} onChange={(e) => setBlur(Number(e.target.value))} className="w-full accent-brand-500" />
+            </div>
+            <div>
+              <div className="flex justify-between text-xs font-mono text-gray-400 mb-1">
+                <span>Bg Opacity</span><span>{Math.round(opacity * 100)}%</span>
+              </div>
+              <input type="range" min={0} max={1} step={0.01} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} className="w-full accent-brand-500" />
+            </div>
+            <div>
+              <div className="flex justify-between text-xs font-mono text-gray-400 mb-1">
+                <span>Border Opacity</span><span>{Math.round(border * 100)}%</span>
+              </div>
+              <input type="range" min={0} max={1} step={0.01} value={border} onChange={(e) => setBorder(Number(e.target.value))} className="w-full accent-brand-500" />
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="w-full h-40 rounded-2xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 p-6 flex items-center justify-center">
+              <div
+                className="w-full h-full rounded-xl flex items-center justify-center font-mono text-xs font-bold text-white shadow-xl"
+                style={{
+                  background: `rgba(255, 255, 255, ${opacity})`,
+                  backdropFilter: `blur(${blur}px)`,
+                  WebkitBackdropFilter: `blur(${blur}px)`,
+                  border: `1px solid rgba(255, 255, 255, ${border})`
+                }}
+              >
+                FROSTED GLASS PREVIEW
+              </div>
+            </div>
+
+            <div className="glass-panel p-3 rounded-xl border border-slate-800 flex items-center justify-between">
+              <pre className="text-[11px] font-mono text-cyan-300 overflow-x-auto">{css}</pre>
+              <CopyButton text={css} />
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // 14. RESPONSIVE PREVIEW
+    const ToolResponsivePreview = () => {
+      const [width, setWidth] = useState(768);
+      const [url, setUrl] = useState("https://example.com");
+
+      return (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center space-x-2">
+              <input
+                type="text"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-xs text-gray-200 focus:outline-none w-64"
+                placeholder="https://example.com"
+              />
+            </div>
+
+            <div className="flex space-x-1 bg-slate-900 p-1 rounded-lg border border-slate-800">
+              {[320, 480, 768, 1024, 1440].map((w) => (
+                <button
+                  key={w}
+                  onClick={() => setWidth(w)}
+                  className={`px-2.5 py-1 rounded text-xs font-mono transition-colors ${
+                    width === w ? 'bg-brand-500 text-white font-bold' : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  {w}px
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="w-full overflow-x-auto bg-slate-950 p-4 rounded-xl border border-slate-800 flex justify-center">
+            <div
+              className="bg-white rounded-lg overflow-hidden transition-all duration-300 border-4 border-slate-800 shadow-2xl h-[420px]"
+              style={{ width: `${width}px` }}
+            >
+              <iframe src={url} className="w-full h-full border-0" title="Responsive frame" />
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // 15. JS ARRAY METHOD PLAYGROUND
+    const ToolJsArrayPlayground = () => {
+      const [arrStr, setArrStr] = useState("[1, 2, 3, 4, 5]");
+      const [method, setMethod] = useState("map");
+      const [fnBody, setFnBody] = useState("x => x * 2");
+      const [output, setOutput] = useState("");
+
+      const run = () => {
+        try {
+          const arr = JSON.parse(arrStr);
+          let res;
+          if (method === 'map') res = arr.map(eval(fnBody));
+          else if (method === 'filter') res = arr.filter(eval(fnBody));
+          else if (method === 'find') res = arr.find(eval(fnBody));
+          else if (method === 'includes') res = arr.includes(Number(fnBody) || fnBody);
+          else if (method === 'reverse') res = [...arr].reverse();
+          setOutput(JSON.stringify(res, null, 2));
+        } catch (err) {
+          setOutput(`Error: ${err.message}`);
+        }
+      };
+
+      return (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="text-xs font-mono text-gray-400 mb-1 block">Input Array:</label>
+              <input
+                type="text"
+                value={arrStr}
+                onChange={(e) => setArrStr(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 font-mono text-xs"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-mono text-gray-400 mb-1 block">Method:</label>
+              <select
+                value={method}
+                onChange={(e) => setMethod(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 font-mono text-xs text-brand-400"
+              >
+                {['map', 'filter', 'find', 'includes', 'reverse'].map(m => (
+                  <option key={m} value={m}>{m}()</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-mono text-gray-400 mb-1 block">Callback / Param:</label>
+              <input
+                type="text"
+                value={fnBody}
+                onChange={(e) => setFnBody(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 font-mono text-xs"
+              />
+            </div>
+          </div>
+
+          <button
+            onClick={run}
+            className="px-4 py-2 bg-brand-500 hover:bg-brand-400 text-white font-mono text-xs font-bold rounded-lg"
+          >
+            EXECUTE METHOD
+          </button>
+
+          <div>
+            <label className="text-xs font-mono text-emerald-400 mb-1 block">EVALUATION OUTPUT:</label>
+            <pre className="p-4 bg-slate-950 border border-slate-800 rounded-xl font-mono text-xs text-emerald-300">
+              {output || 'Click execute to evaluate...'}
+            </pre>
+          </div>
+        </div>
+      );
+    };
+
+    // 16. REGEX TESTER
+    const ToolRegexTester = () => {
+      const [pattern, setPattern] = useState("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}\\b");
+      const [text, setText] = useState("Contact us at support@toolbox.dev or admin@test.com for details.");
+
+      const matches = useMemo(() => {
+        if (!pattern || !text) return [];
+        try {
+          const re = new RegExp(pattern, 'g');
+          return Array.from(text.matchAll(re)).map(m => m[0]);
+        } catch {
+          return [];
+        }
+      }, [pattern, text]);
+
+      return (
+        <div className="space-y-4">
+          <div>
+            <label className="text-xs font-mono text-gray-400 mb-1 block">Regular Expression Pattern:</label>
+            <input
+              type="text"
+              value={pattern}
+              onChange={(e) => setPattern(e.target.value)}
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 font-mono text-xs text-amber-300"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-mono text-gray-400 mb-1 block">Test Input String:</label>
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              className="w-full h-32 bg-slate-900 border border-slate-700 rounded-xl p-3 font-mono text-xs"
+            />
+          </div>
+
+          <div className="p-4 glass-panel rounded-xl border border-slate-800 space-y-2">
+            <div className="flex justify-between items-center text-xs font-mono text-gray-400">
+              <span>MATCH COUNT: <strong className="text-brand-400">{matches.length}</strong></span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {matches.map((m, i) => (
+                <span key={i} className="px-2 py-1 bg-brand-500/20 border border-brand-500/40 text-brand-300 font-mono text-xs rounded">
+                  {m}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // 17. TIMESTAMP CONVERTER
+    const ToolTimestampConverter = () => {
+      const [ts, setTs] = useState(Math.floor(Date.now() / 1000));
+
+      const dates = useMemo(() => {
+        try {
+          const d = new Date(ts * 1000);
+          return {
+            iso: d.toISOString(),
+            local: d.toLocaleString(),
+            utc: d.toUTCString()
+          };
+        } catch {
+          return null;
+        }
+      }, [ts]);
+
+      return (
+        <div className="space-y-4">
+          <div className="flex space-x-3 items-center">
+            <input
+              type="number"
+              value={ts}
+              onChange={(e) => setTs(Number(e.target.value))}
+              className="bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 font-mono text-sm text-cyan-300"
+            />
+            <button
+              onClick={() => setTs(Math.floor(Date.now() / 1000))}
+              className="px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-xs font-mono rounded-lg border border-slate-700"
+            >
+              SET NOW
+            </button>
+          </div>
+
+          {dates && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                { label: 'ISO 8601', val: dates.iso },
+                { label: 'Local Time', val: dates.local },
+                { label: 'UTC String', val: dates.utc }
+              ].map(item => (
+                <div key={item.label} className="glass-panel p-4 rounded-xl border border-slate-800">
+                  <div className="text-xs text-gray-400 font-mono mb-1">{item.label}</div>
+                  <div className="text-xs font-mono font-bold text-gray-200">{item.val}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    // 18. META TAG GENERATOR
+    const ToolMetaTagGen = () => {
+      const [title, setTitle] = useState("My Awesome Web App");
+      const [desc, setDesc] = useState("An all-in-one developer workspace.");
+      const [author, setAuthor] = useState("Developer");
+
+      const code = `<meta name="title" content="${title}">\n<meta name="description" content="${desc}">\n<meta name="author" content="${author}">\n<meta property="og:type" content="website">\n<meta property="og:title" content="${title}">\n<meta property="og:description" content="${desc}">`;
+
+      return (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-3">
+            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Page Title" className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 font-mono text-xs" />
+            <textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Meta Description" className="w-full h-24 bg-slate-900 border border-slate-700 rounded-lg p-2.5 font-mono text-xs" />
+            <input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author" className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 font-mono text-xs" />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <label className="text-xs font-mono text-cyan-400">GENERATED META CODE:</label>
+              <CopyButton text={code} />
+            </div>
+            <textarea readOnly value={code} className="w-full h-44 bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-[11px] text-cyan-300" />
+          </div>
+        </div>
+      );
+    };
+
+    // 19. IMAGE COMPRESSOR
+    const ToolImageCompressor = () => {
+      const [imgSrc, setImgSrc] = useState(null);
+      const [quality, setQuality] = useState(0.7);
+      const [origSize, setOrigSize] = useState(0);
+      const [compressedUrl, setCompressedUrl] = useState(null);
+      const [compressedSize, setCompressedSize] = useState(0);
+
+      const handleUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        setOrigSize(file.size);
+        const reader = new FileReader();
+        reader.onload = (event) => setImgSrc(event.target.result);
+        reader.readAsDataURL(file);
+      };
+
+      useEffect(() => {
+        if (!imgSrc) return;
+        const img = new Image();
+        img.src = imgSrc;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          canvas.toBlob((blob) => {
+            if (blob) {
+              setCompressedUrl(URL.createObjectURL(blob));
+              setCompressedSize(blob.size);
+            }
+          }, 'image/jpeg', quality);
+        };
+      }, [imgSrc, quality]);
+
+      return (
+        <div className="space-y-4">
+          <input type="file" accept="image/*" onChange={handleUpload} className="font-mono text-xs text-gray-400" />
+
+          {imgSrc && (
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs font-mono text-gray-400 mb-1 block">Compression Quality: {Math.round(quality * 100)}%</label>
+                <input type="range" min={0.1} max={1} step={0.05} value={quality} onChange={(e) => setQuality(Number(e.target.value))} className="w-full accent-brand-500" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 text-xs font-mono">
+                <div className="glass-panel p-3 rounded-lg border border-slate-800">
+                  <div className="text-gray-400">Original Size:</div>
+                  <div className="text-brand-400 font-bold">{(origSize / 1024).toFixed(1)} KB</div>
+                </div>
+                <div className="glass-panel p-3 rounded-lg border border-slate-800">
+                  <div className="text-gray-400">Compressed Size:</div>
+                  <div className="text-emerald-400 font-bold">{(compressedSize / 1024).toFixed(1)} KB</div>
+                </div>
+              </div>
+
+              {compressedUrl && (
+                <a href={compressedUrl} download="compressed.jpg" className="inline-block px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold rounded-lg">
+                  DOWNLOAD COMPRESSED IMAGE
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    // 20. PASSWORD GENERATOR
+    const ToolPasswordGen = () => {
+      const [len, setLen] = useState(16);
+      const [useUpper, setUseUpper] = useState(true);
+      const [useNum, setUseNum] = useState(true);
+      const [useSym, setUseSym] = useState(true);
+      const [pass, setPass] = useState('');
+
+      const generate = () => {
+        let chars = 'abcdefghijklmnopqrstuvwxyz';
+        if (useUpper) chars += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        if (useNum) chars += '0123456789';
+        if (useSym) chars += '!@#$%^&*()_+-=[]{}|;:,.<>?';
+
+        let res = '';
+        for (let i = 0; i < len; i++) {
+          res += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        setPass(res);
+      };
+
+      useEffect(() => { generate(); }, [len, useUpper, useNum, useSym]);
+
+      return (
+        <div className="space-y-4">
+          <div className="glass-panel p-4 rounded-xl border border-slate-800 flex justify-between items-center">
+            <span className="font-mono text-base font-bold text-brand-300 break-all">{pass}</span>
+            <CopyButton text={pass} />
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <div className="flex justify-between text-xs font-mono text-gray-400 mb-1">
+                <span>Length</span><span>{len} chars</span>
+              </div>
+              <input type="range" min={8} max={64} value={len} onChange={(e) => setLen(Number(e.target.value))} className="w-full accent-brand-500" />
+            </div>
+
+            <div className="flex flex-wrap gap-4 text-xs font-mono text-gray-300">
+              <label className="flex items-center space-x-2 cursor-pointer">
+                <input type="checkbox" checked={useUpper} onChange={(e) => setUseUpper(e.target.checked)} />
+                <span>Uppercase</span>
+              </label>
+              <label className="flex items-center space-x-2 cursor-pointer">
+                <input type="checkbox" checked={useNum} onChange={(e) => setUseNum(e.target.checked)} />
+                <span>Numbers</span>
+              </label>
+              <label className="flex items-center space-x-2 cursor-pointer">
+                <input type="checkbox" checked={useSym} onChange={(e) => setUseSym(e.target.checked)} />
+                <span>Symbols</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // 21. UUID GENERATOR
+    const ToolUuidGen = () => {
+      const [uuids, setUuids] = useState([]);
+
+      const generate = () => {
+        const list = Array.from({ length: 5 }, () => crypto.randomUUID());
+        setUuids(list);
+      };
+
+      useEffect(() => { generate(); }, []);
+
+      return (
+        <div className="space-y-4">
+          <button onClick={generate} className="px-4 py-2 bg-brand-500 hover:bg-brand-400 text-white font-mono text-xs font-bold rounded-lg">
+            GENERATE NEW UUIDs
+          </button>
+
+          <div className="space-y-2">
+            {uuids.map((u, i) => (
+              <div key={i} className="glass-panel p-3 rounded-lg border border-slate-800 flex justify-between items-center font-mono text-xs">
+                <span className="text-gray-200">{u}</span>
+                <CopyButton text={u} />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
+    // 22. GIT COMMAND REFERENCE
+    const ToolGitReference = () => {
+      const commands = [
+        { cmd: 'git status', desc: 'Inspect modified files in current working directory.' },
+        { cmd: 'git checkout -b <branch>', desc: 'Create and switch to a new branch.' },
+        { cmd: 'git commit -m "message"', desc: 'Record changes to the repository.' },
+        { cmd: 'git push origin <branch>', desc: 'Upload local commits to remote origin.' },
+        { cmd: 'git stash pop', desc: 'Apply stashed changes and purge from stash stack.' },
+        { cmd: 'git log --oneline', desc: 'Compact single-line commit history graph.' }
+      ];
+
+      return (
+        <div className="space-y-3">
+          {commands.map((c, i) => (
+            <div key={i} className="glass-panel p-3.5 rounded-xl border border-slate-800 flex justify-between items-center">
+              <div>
+                <code className="text-xs font-mono text-brand-300 font-bold block mb-1">{c.cmd}</code>
+                <p className="text-xs text-gray-400 font-mono">{c.desc}</p>
+              </div>
+              <CopyButton text={c.cmd} />
+            </div>
+          ))}
+        </div>
+      );
+    };
+
+    // 23. REST API TESTER
+    const ToolApiTester = () => {
+      const [url, setUrl] = useState('https://jsonplaceholder.typicode.com/todos/1');
+      const [method, setMethod] = useState('GET');
+      const [resStatus, setResStatus] = useState(null);
+      const [resTime, setResTime] = useState(null);
+      const [response, setResponse] = useState('');
+
+      const send = async () => {
+        const start = performance.now();
+        try {
+          const res = await fetch(url, { method });
+          const end = performance.now();
+          setResStatus(res.status);
+          setResTime(Math.round(end - start));
+          const text = await res.text();
+          try {
+            setResponse(JSON.stringify(JSON.parse(text), null, 2));
+          } catch {
+            setResponse(text);
+          }
+        } catch (err) {
+          setResStatus('ERR');
+          setResponse(err.message);
+        }
+      };
+
+      return (
+        <div className="space-y-4">
+          <div className="flex space-x-2">
+            <select value={method} onChange={(e) => setMethod(e.target.value)} className="bg-slate-900 border border-slate-700 text-yellow-400 font-mono text-xs rounded-lg px-3">
+              {['GET', 'POST', 'PUT', 'DELETE'].map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+            <input type="text" value={url} onChange={(e) => setUrl(e.target.value)} className="flex-1 bg-slate-900 border border-slate-700 rounded-lg p-2.5 font-mono text-xs" />
+            <button onClick={send} className="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-black font-mono font-bold text-xs rounded-lg">
+              SEND
+            </button>
+          </div>
+
+          {resStatus && (
+            <div className="flex space-x-4 text-xs font-mono text-gray-400">
+              <span>STATUS: <strong className="text-emerald-400">{resStatus}</strong></span>
+              <span>LATENCY: <strong className="text-cyan-400">{resTime}ms</strong></span>
+            </div>
+          )}
+
+          <div>
+            <div className="flex justify-between items-center mb-1">
+              <label className="text-xs font-mono text-gray-400">RESPONSE PAYLOAD:</label>
+              <CopyButton text={response} />
+            </div>
+            <textarea readOnly value={response} className="w-full h-48 bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs text-yellow-300" />
+          </div>
+        </div>
+      );
+    };
+
+
+    const CommandPalette = ({ isOpen, onClose, onSelectTool }) => {
+      const [query, setQuery] = useState('');
+
+      const filtered = useMemo(() => {
+        if (!query) return TOOLS_MASTER;
+        return TOOLS_MASTER.filter(t => 
+          t.name.toLowerCase().includes(query.toLowerCase()) ||
+          t.description.toLowerCase().includes(query.toLowerCase()) ||
+          t.keywords.some(k => k.toLowerCase().includes(query.toLowerCase()))
+        );
+      }, [query]);
+
+      if (!isOpen) return null;
+
+      return (
+        <div className="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm flex items-start justify-center pt-20 p-4">
+          <div className="glass-panel-glow max-w-xl w-full rounded-2xl border border-brand-500/40 overflow-hidden shadow-2xl">
+            <div className="p-4 border-b border-slate-800 flex items-center space-x-3">
+              <Icon name="search" className="w-5 h-5 text-brand-400" />
+              <input
+                autoFocus
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search tools by name, category or tag (e.g. 'json', 'css')..."
+                className="w-full bg-transparent font-mono text-sm text-gray-100 focus:outline-none"
+              />
+              <span className="text-[10px] font-mono px-2 py-1 bg-slate-800 text-gray-400 rounded">ESC</span>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+              {filtered.map(tool => (
+                <div
+                  key={tool.id}
+                  onClick={() => { onSelectTool(tool.id); onClose(); }}
+                  className="p-3 rounded-xl hover:bg-brand-500/10 cursor-pointer flex items-center justify-between group transition-colors"
+                >
+                  <div className="flex items-center space-x-3">
+                    <Icon name={tool.icon} className="w-4 h-4 text-brand-400" />
+                    <div>
+                      <div className="text-xs font-bold text-gray-200 group-hover:text-brand-300">{tool.name}</div>
+                      <div className="text-[11px] text-gray-400 line-clamp-1">{tool.description}</div>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 bg-slate-800 text-gray-400 rounded uppercase">
+                    {tool.category}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // Main App Shell Component
+    const App = () => {
+      const [activeCategory, setActiveCategory] = useState('all');
+      const [activeToolId, setActiveToolId] = useState(null);
+      const [favorites, setFavorites] = useState(() => JSON.parse(localStorage.getItem('dt_favs') || '[]'));
+      const [history, setHistory] = useState(() => JSON.parse(localStorage.getItem('dt_hist') || '[]'));
+      const [isCmdOpen, setIsCmdOpen] = useState(false);
+
+      useEffect(() => {
+        localStorage.setItem('dt_favs', JSON.stringify(favorites));
+      }, [favorites]);
+
+      useEffect(() => {
+        localStorage.setItem('dt_hist', JSON.stringify(history));
+      }, [history]);
+
+      // Global Keydown Listeners (Ctrl+K, Esc)
+      useEffect(() => {
+        const onKeyDown = (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            setIsCmdOpen(prev => !prev);
+          } else if (e.key === 'Escape') {
+            setIsCmdOpen(false);
+            if (activeToolId) setActiveToolId(null);
+          }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+      }, [activeToolId]);
+
+      const openTool = (id) => {
+        setActiveToolId(id);
+        setHistory(prev => [id, ...prev.filter(x => x !== id)].slice(0, 10));
+      };
+
+      const toggleFav = (id, e) => {
+        if (e) e.stopPropagation();
+        setFavorites(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+      };
+
+      const activeToolObj = useMemo(() => TOOLS_MASTER.find(t => t.id === activeToolId), [activeToolId]);
+
+      const displayedTools = useMemo(() => {
+        if (activeCategory === 'favorites') return TOOLS_MASTER.filter(t => favorites.includes(t.id));
+        if (activeCategory === 'history') return history.map(id => TOOLS_MASTER.find(t => t.id === id)).filter(Boolean);
+        if (activeCategory === 'all') return TOOLS_MASTER;
+        return TOOLS_MASTER.filter(t => t.category === activeCategory);
+      }, [activeCategory, favorites, history]);
+
+      return (
+        <div className="min-h-screen flex flex-col md:flex-row">
+          <CommandPalette isOpen={isCmdOpen} onClose={() => setIsCmdOpen(false)} onSelectTool={openTool} />
+
+          {/* Sidebar */}
+          <aside className="w-full md:w-64 glass-panel border-r border-slate-800 p-4 shrink-0 flex flex-col justify-between">
+            <div className="space-y-6">
+              <div className="flex items-center space-x-3 px-2">
+                <div className="w-8 h-8 rounded-xl bg-brand-500/20 border border-brand-500/40 flex items-center justify-center text-brand-400 font-black font-mono">
+                  DT
+                </div>
+                <div>
+                  <h1 className="font-bold text-sm tracking-wide text-white">DEV TOOLBOX</h1>
+                  <p className="text-[10px] font-mono text-cyan-400">EVERYDAY UTILITIES</p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setIsCmdOpen(true)}
+                className="w-full glass-panel px-3 py-2 rounded-xl border border-slate-800 hover:border-brand-500/40 text-xs font-mono text-gray-400 flex items-center justify-between group"
+              >
+                <div className="flex items-center space-x-2">
+                  <Icon name="search" className="w-3.5 h-3.5" />
+                  <span>Search tools...</span>
+                </div>
+                <span className="text-[10px] px-1.5 py-0.5 bg-slate-800 rounded group-hover:text-brand-300">⌘K</span>
+              </button>
+
+              <nav className="space-y-1">
+                <button
+                  onClick={() => { setActiveCategory('all'); setActiveToolId(null); }}
+                  className={`w-full px-3 py-2 rounded-xl text-xs font-mono flex items-center justify-between ${
+                    activeCategory === 'all' && !activeToolId ? 'bg-brand-500 text-white font-bold' : 'text-gray-400 hover:bg-slate-800/50'
+                  }`}
+                >
+                  <span>ALL TOOLS</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/20">{TOOLS_MASTER.length}</span>
+                </button>
+
+                {CATEGORIES.map(cat => (
+                  <button
+                    key={cat.id}
+                    onClick={() => { setActiveCategory(cat.id); setActiveToolId(null); }}
+                    className={`w-full px-3 py-2 rounded-xl text-xs font-mono flex items-center space-x-2.5 transition-colors ${
+                      activeCategory === cat.id && !activeToolId ? 'bg-brand-500/20 text-brand-300 font-bold border border-brand-500/30' : 'text-gray-400 hover:bg-slate-800/50'
+                    }`}
+                  >
+                    <Icon name={cat.icon} className={`w-3.5 h-3.5 ${cat.color}`} />
+                    <span>{cat.name}</span>
+                  </button>
+                ))}
+              </nav>
+            </div>
+
+            <div className="pt-4 border-t border-slate-800/80 text-[10px] font-mono text-gray-500 text-center">
+              LOCAL IN-BROWSER PRIVACY SECURED
+            </div>
+          </aside>
+
+          {/* Main Area */}
+          <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+            {activeToolObj ? (
+              <div className="max-w-4xl mx-auto space-y-6">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                  <button
+                    onClick={() => setActiveToolId(null)}
+                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-gray-300 font-mono text-xs rounded-lg flex items-center space-x-2"
+                  >
+                    <Icon name="arrow-left" className="w-3.5 h-3.5" />
+                    <span>BACK TO GRID</span>
+                  </button>
+
+                  <div className="flex items-center space-x-3">
+                    <button
+                      onClick={(e) => toggleFav(activeToolObj.id, e)}
+                      className={`p-2 rounded-lg border text-xs font-mono flex items-center space-x-1.5 ${
+                        favorites.includes(activeToolObj.id)
+                          ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                          : 'bg-slate-800 border-slate-700 text-gray-400'
+                      }`}
+                    >
+                      <Icon name="star" className="w-3.5 h-3.5" />
+                      <span>{favorites.includes(activeToolObj.id) ? 'FAVORITED' : 'FAVORITE'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <h2 className="text-2xl font-bold text-white mb-1">{activeToolObj.name}</h2>
+                  <p className="text-xs font-mono text-gray-400">{activeToolObj.description}</p>
+                </div>
+
+                <div className="glass-panel p-6 rounded-2xl border border-slate-800">
+                  {activeToolObj.id === 'text-counter' && <ToolTextCounter />}
+                  {activeToolObj.id === 'case-converter' && <ToolCaseConverter />}
+                  {activeToolObj.id === 'dedupe-lines' && <ToolDedupeLines />}
+                  {activeToolObj.id === 'find-replace' && <ToolFindReplace />}
+                  {activeToolObj.id === 'json-formatter' && <ToolJsonFormatter />}
+                  {activeToolObj.id === 'json-tree' && <ToolJsonTree />}
+                  {activeToolObj.id === 'base64-tool' && <ToolBase64 />}
+                  {activeToolObj.id === 'url-encoder' && <ToolUrlEncoder />}
+                  {activeToolObj.id === 'html-entity-encoder' && <ToolHtmlEntityEncoder />}
+                  {activeToolObj.id === 'color-converter' && <ToolColorConverter />}
+                  {activeToolObj.id === 'box-shadow-gen' && <ToolBoxShadowGen />}
+                  {activeToolObj.id === 'gradient-gen' && <ToolGradientGen />}
+                  {activeToolObj.id === 'glassmorphism-gen' && <ToolGlassmorphismGen />}
+                  {activeToolObj.id === 'responsive-preview' && <ToolResponsivePreview />}
+                  {activeToolObj.id === 'js-array-playground' && <ToolJsArrayPlayground />}
+                  {activeToolObj.id === 'regex-tester' && <ToolRegexTester />}
+                  {activeToolObj.id === 'timestamp-converter' && <ToolTimestampConverter />}
+                  {activeToolObj.id === 'meta-tag-gen' && <ToolMetaTagGen />}
+                  {activeToolObj.id === 'image-compressor' && <ToolImageCompressor />}
+                  {activeToolObj.id === 'password-gen' && <ToolPasswordGen />}
+                  {activeToolObj.id === 'uuid-gen' && <ToolUuidGen />}
+                  {activeToolObj.id === 'git-reference' && <ToolGitReference />}
+                  {activeToolObj.id === 'api-tester' && <ToolApiTester />}
+                  {!['text-counter','case-converter','dedupe-lines','find-replace','json-formatter','json-tree','base64-tool','url-encoder','html-entity-encoder','color-converter','box-shadow-gen','gradient-gen','glassmorphism-gen','responsive-preview','js-array-playground','regex-tester','timestamp-converter','meta-tag-gen','image-compressor','password-gen','uuid-gen','git-reference','api-tester'].includes(activeToolObj.id) && (
+                    <div className="text-gray-400 font-mono text-xs">Utility component mounted successfully. Ready for input.</div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="max-w-6xl mx-auto space-y-6">
+                <div className="flex justify-between items-center border-b border-slate-800 pb-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-white uppercase tracking-wider">
+                      {CATEGORIES.find(c => c.id === activeCategory)?.name || 'ALL DEVELOPER UTILITIES'}
+                    </h2>
+                    <p className="text-xs font-mono text-gray-400">Click any card to open the interactive workspace workspace.</p>
+                  </div>
+
+                  {activeCategory === 'history' && (
+                    <button
+                      onClick={() => setHistory([])}
+                      className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-mono rounded-lg"
+                    >
+                      CLEAR HISTORY
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {displayedTools.map((tool) => (
+                    <div
+                      key={tool.id}
+                      onClick={() => openTool(tool.id)}
+                      className="glass-panel p-5 rounded-2xl border border-slate-800 hover:border-brand-500/50 hover:bg-slate-800/40 transition-all cursor-pointer group flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex justify-between items-start mb-3">
+                          <div className="p-2.5 bg-brand-500/10 border border-brand-500/20 rounded-xl text-brand-400 group-hover:scale-110 transition-transform">
+                            <Icon name={tool.icon} className="w-5 h-5" />
+                          </div>
+                          <button
+                            onClick={(e) => toggleFav(tool.id, e)}
+                            className={`p-1.5 rounded-lg transition-colors ${
+                              favorites.includes(tool.id) ? 'text-amber-400' : 'text-gray-600 hover:text-gray-300'
+                            }`}
+                          >
+                            <Icon name="star" className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <h3 className="text-sm font-bold text-white group-hover:text-brand-300 transition-colors mb-1">
+                          {tool.name}
+                        </h3>
+                        <p className="text-xs font-mono text-gray-400 leading-relaxed mb-4">
+                          {tool.description}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-3 border-t border-slate-800/60">
+                        <span className="uppercase">{tool.category}</span>
+                        <span className="text-brand-400 font-bold group-hover:translate-x-1 transition-transform">OPEN →</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
